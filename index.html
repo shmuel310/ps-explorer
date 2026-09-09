@@ -1,0 +1,1973 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>詩篇探索 (Psalms Explorer)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&family=Noto+Sans+TC:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <style>
+    :root {
+      /* Brand Color Tokens (品牌色彩) */
+      --charcoal: #2B2B2B;               /* 炭灰 */
+      --warm-white: #F5F3EE;             /* 温暖白 */
+      --antique-gold: #C8A96A;           /* 古金 */
+      --antique-gold-hover: #b89552;
+      --antique-gold-soft: #f2e8d3;
+      --slate-blue: #4A5D73;             /* 靛藍 / 觬藍 */
+      --slate-blue-light: #5f748c;
+      --slate-blue-soft: #e7ecf2;
+      --ivory: #EAE6DC;                  /* 柔米 */
+      --ivory-light: #F4F1EA;
+      --ivory-dark: #DDD7CB;
+      --amber: #D6A84C;                  /* 琥珀 */
+      --amber-soft: #faeed3;
+
+      /* UI Surfaces & Layout */
+      --bg-canvas: #F5F3EE;
+      --bg-sidebar: #FAF8F5;
+      --bg-card: #FFFFFF;
+      --border-color: #E2DDD4;
+      --border-darker: #CFC9BD;
+      --text-main: #2B2B2B;
+      --text-muted: #6E685F;
+      --text-dim: #9C968B;
+
+      /* Categorical Cluster Tones (Harmonized with Brand) */
+      --genre-lament: #5680A6;        /* 哀歌 Lament (59) */
+      --genre-praise: #C96B68;        /* 讚美詩 Praise (41) */
+      --genre-hymn: #DC8851;          /* 頌歌 Hymn (17) */
+      --genre-royal: #DF9E56;         /* 君王詩 Royal (10) */
+      --genre-wisdom: #E8C868;        /* 智慧詩 Wisdom (9) */
+      --genre-thanksgiving: #96BF6E;  /* 感恩詩 Thanksgiving (8) */
+      --genre-trust: #66B6B8;         /* 信靠詩 Trust (6) */
+
+      --shadow-sm: 0 1px 3px rgba(43,43,43,0.08);
+      --shadow-md: 0 4px 14px rgba(43,43,43,0.11);
+      --shadow-lg: 0 8px 26px rgba(43,43,43,0.15);
+      --radius-sm: 4px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang HK", "Microsoft JhengHei", sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--text-main);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    
+
+    /* App Header / Navigation Bar */
+    .app-header {
+      background-color: var(--warm-white);
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      border-bottom: 1px solid var(--border-color);
+      box-shadow: 0 1px 3px rgba(43,43,43,0.04);
+      z-index: 15;
+    }
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .brand-title {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .brand-main {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--charcoal);
+      letter-spacing: -0.2px;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+    .header-link {
+      font-size: 13px;
+      color: var(--text-muted);
+      cursor: pointer;
+      text-decoration: none;
+      padding: 5px 8px;
+      border-radius: var(--radius-sm);
+      transition: all 0.15s;
+    }
+    .header-link:hover {
+      color: var(--charcoal);
+      background-color: var(--ivory);
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    /* View Switcher Tabs */
+    .view-switcher {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .view-tab-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 6px 6px;
+      color: var(--slate-blue);
+      font-size: 13px;
+      font-weight: 500;
+      position: relative;
+      transition: color 0.15s;
+    }
+    .view-tab-btn:hover {
+      color: var(--charcoal);
+    }
+    .view-tab-btn.active {
+      color: var(--charcoal);
+      font-weight: 700;
+    }
+    .view-tab-btn.active::after {
+      content: "";
+      position: absolute;
+      bottom: -4px;
+      left: 0;
+      right: 0;
+      height: 2.5px;
+      background-color: var(--antique-gold);
+      border-radius: 2px;
+    }
+    .view-tab-sep {
+      color: var(--border-darker);
+      font-size: 12px;
+      user-select: none;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--text-muted);
+    }
+    .icon-btn {
+      background: none;
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: var(--text-muted);
+      transition: all 0.15s;
+    }
+    .icon-btn:hover {
+      background-color: var(--ivory);
+      color: var(--charcoal);
+    }
+
+    /* Main App Layout */
+    .app-main {
+      flex: 1;
+      display: flex;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Left Sidebar */
+    .sidebar {
+      width: 275px;
+      background-color: var(--bg-sidebar);
+      border-right: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      transition: width 0.26s cubic-bezier(0.16, 1, 0.3, 1), transform 0.26s;
+      z-index: 10;
+      flex-shrink: 0;
+    }
+    .sidebar.collapsed {
+      width: 0;
+      transform: translateX(-100%);
+      border-right: none;
+    }
+
+    .sidebar-header {
+      padding: 12px 14px 8px 14px;
+      border-bottom: 1px solid var(--border-color);
+      position: relative;
+    }
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .search-box input {
+      width: 100%;
+      height: 33px;
+      padding: 0 28px 0 30px;
+      border: 1px solid var(--border-color);
+      background-color: #FFFFFF;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      color: var(--charcoal);
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .search-box input:focus {
+      border-color: var(--antique-gold);
+      box-shadow: 0 0 0 2px var(--antique-gold-soft);
+    }
+    .search-icon {
+      position: absolute;
+      left: 9px;
+      color: var(--text-dim);
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+    }
+    .search-clear {
+      position: absolute;
+      right: 9px;
+      cursor: pointer;
+      color: var(--text-dim);
+      display: none;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .search-clear:hover {
+      color: var(--charcoal);
+    }
+
+    .sidebar-collapse-btn {
+      position: absolute;
+      right: 10px;
+      top: -36px;
+      cursor: pointer;
+      color: var(--slate-blue);
+      font-size: 13px;
+      padding: 2px 4px;
+      border-radius: 3px;
+    }
+    .sidebar-collapse-btn:hover {
+      background-color: var(--ivory);
+      color: var(--charcoal);
+    }
+
+    /* Floating toggle button when sidebar is collapsed */
+    .sidebar-floating-toggle {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 20;
+      background-color: var(--warm-white);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      width: 30px;
+      height: 30px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      color: var(--charcoal);
+      transition: background-color 0.15s;
+    }
+    .sidebar-floating-toggle:hover {
+      background-color: var(--ivory);
+    }
+
+    /* Sidebar Content */
+    .sidebar-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px 28px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .sidebar-content::-webkit-scrollbar {
+      width: 5px;
+    }
+    .sidebar-content::-webkit-scrollbar-thumb {
+      background-color: var(--border-darker);
+      border-radius: 4px;
+    }
+
+    /* Facet Section */
+    .facet-section {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .facet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 4px;
+      margin-bottom: 2px;
+    }
+    .facet-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--charcoal);
+    }
+    .facet-sort-toggle {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+    .sort-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 11px;
+      color: var(--slate-blue);
+      padding: 1px 3px;
+      border-radius: 2px;
+    }
+    .sort-btn.active {
+      color: var(--charcoal);
+      font-weight: 700;
+      text-decoration: underline;
+    }
+
+    .facet-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .facet-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      color: var(--slate-blue);
+      cursor: pointer;
+      transition: background-color 0.12s, color 0.12s;
+    }
+    .facet-item:hover {
+      background-color: var(--ivory);
+      color: var(--charcoal);
+    }
+    .facet-item.active {
+      background-color: var(--antique-gold-soft);
+      color: var(--charcoal);
+      font-weight: 600;
+    }
+    .facet-left-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .genre-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .facet-count {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-left: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+    .facet-more-btn {
+      font-size: 12px;
+      color: var(--slate-blue);
+      cursor: pointer;
+      padding: 4px 8px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: 500;
+      margin-top: 2px;
+    }
+    .facet-more-btn:hover {
+      color: var(--charcoal);
+      text-decoration: underline;
+    }
+
+    /* Main Chart Canvas Area */
+    .chart-container {
+      flex: 1;
+      height: 100%;
+      position: relative;
+      background-color: var(--bg-canvas);
+      overflow: hidden;
+    }
+
+    /* Canvas Top Status Bar */
+    .canvas-status-bar {
+      position: absolute;
+      top: 14px;
+      left: 20px;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+      pointer-events: auto;
+    }
+    .all-count-tag {
+      font-weight: 600;
+      color: var(--slate-blue);
+      background-color: rgba(234, 230, 220, 0.75);
+      padding: 4px 12px;
+      border-radius: 14px;
+      backdrop-filter: blur(4px);
+      border: 1px solid var(--border-color);
+    }
+    .active-filter-badge {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background-color: var(--amber-soft);
+      border: 1px solid var(--amber);
+      color: var(--charcoal);
+      padding: 4px 12px;
+      border-radius: 14px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .clear-filter-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--charcoal);
+      margin-left: 2px;
+      font-size: 13px;
+    }
+
+    /* Floating Zoom Controls */
+    .zoom-controls {
+      position: absolute;
+      bottom: 24px;
+      right: 24px;
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background-color: var(--warm-white);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 4px;
+      box-shadow: var(--shadow-md);
+    }
+    .zoom-btn {
+      background: none;
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: var(--charcoal);
+      font-size: 16px;
+      transition: background-color 0.15s;
+    }
+    .zoom-btn:hover {
+      background-color: var(--ivory);
+    }
+
+    /* SVG Elements */
+    #chart-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+    #chart-svg:active {
+      cursor: grabbing;
+    }
+
+    .node-bubble {
+      cursor: pointer;
+      transition: opacity 0.3s, stroke-width 0.2s, filter 0.2s;
+    }
+    .node-bubble:hover {
+      filter: brightness(1.06) drop-shadow(0 3px 8px rgba(43,43,43,0.3));
+    }
+    .node-bubble.dimmed {
+      opacity: 0.12 !important;
+    }
+    .node-bubble.highlighted {
+      stroke: var(--charcoal) !important;
+      stroke-width: 2.8px !important;
+      filter: drop-shadow(0 0 8px var(--antique-gold));
+    }
+
+    .node-text {
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif;
+      font-weight: 600;
+      fill: var(--charcoal);
+      pointer-events: none;
+      text-anchor: middle;
+      dominant-baseline: central;
+      user-select: none;
+    }
+
+    /* Spoke Lines & Spoke Pill Badges */
+    .spoke-line {
+      stroke: #A8A196;
+      stroke-width: 1px;
+      stroke-dasharray: 2 2;
+      opacity: 0.85;
+      pointer-events: none;
+      transition: opacity 0.3s;
+    }
+    .spoke-group {
+      pointer-events: none;
+      user-select: none;
+    }
+    .spoke-pill {
+      fill: #FAF8F5;
+      stroke: #DDD7CB;
+      stroke-width: 1px;
+      filter: drop-shadow(0 2px 5px rgba(43,43,43,0.1));
+    }
+    .spoke-label {
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif;
+      font-size: 13.5px;
+      font-weight: 700;
+      fill: #3E3B36;
+    }
+    .spoke-label-en {
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif;
+      font-size: 11px;
+      font-weight: 500;
+      fill: #787268;
+    }
+
+    /* Cluster Title Cards for Order, Book, Author, Structure */
+    .cluster-title-card {
+      pointer-events: none;
+      user-select: none;
+    }
+    .cluster-card-rect {
+      fill: #FAF8F5;
+      stroke: var(--antique-gold);
+      stroke-width: 1.4px;
+      filter: drop-shadow(0 2px 7px rgba(43,43,43,0.13));
+    }
+    .cluster-card-title {
+      font-family: "Noto Serif TC", serif;
+      font-size: 14.5px;
+      font-weight: 700;
+      fill: var(--charcoal);
+      text-anchor: middle;
+    }
+    .cluster-card-sub {
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif;
+      font-size: 11.5px;
+      font-weight: 500;
+      fill: var(--slate-blue);
+      text-anchor: middle;
+    }
+
+    /* Tooltip Card (Screenshot Replica) */
+    .tooltip-card {
+      position: absolute;
+      z-index: 100;
+      background-color: #FFFFFF;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 14px 18px;
+      width: 270px;
+      box-shadow: 0 8px 24px rgba(43,43,43,0.14);
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+    .tooltip-card.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .tooltip-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--charcoal);
+      margin-bottom: 3px;
+    }
+    .tooltip-subtitle {
+      font-size: 11.5px;
+      color: #7D786F;
+      margin-bottom: 12px;
+      line-height: 1.35;
+    }
+    .tooltip-grid {
+      display: grid;
+      grid-template-columns: 82px 1fr;
+      gap: 6px 8px;
+      font-size: 11.5px;
+      line-height: 1.4;
+    }
+    .tooltip-key {
+      color: var(--charcoal);
+      font-weight: 600;
+    }
+    .tooltip-val {
+      color: #4A463F;
+      word-break: break-word;
+    }
+
+    /* Detail Drawer (Slide from Right) */
+    .detail-drawer {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 390px;
+      background-color: var(--bg-card);
+      border-left: 1px solid var(--border-color);
+      box-shadow: var(--shadow-lg);
+      transform: translateX(100%);
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+    }
+    .detail-drawer.open {
+      transform: translateX(0);
+    }
+    .drawer-header {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      background-color: var(--ivory-light);
+    }
+    .drawer-header-content {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .drawer-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      width: fit-content;
+      color: #FFFFFF;
+    }
+    .drawer-title {
+      font-family: "Noto Serif TC", serif;
+      font-size: 21px;
+      font-weight: 700;
+      color: var(--charcoal);
+      margin-top: 4px;
+    }
+    .drawer-subtitle {
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+    .drawer-close-btn {
+      background: none;
+      border: none;
+      font-size: 20px;
+      cursor: pointer;
+      color: var(--text-dim);
+      padding: 4px;
+      border-radius: 4px;
+    }
+    .drawer-close-btn:hover {
+      color: var(--charcoal);
+      background-color: var(--ivory);
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .drawer-body::-webkit-scrollbar {
+      width: 5px;
+    }
+    .drawer-body::-webkit-scrollbar-thumb {
+      background-color: var(--border-darker);
+      border-radius: 4px;
+    }
+
+    .key-verse-card {
+      background-color: var(--warm-white);
+      border-left: 3.5px solid var(--antique-gold);
+      padding: 14px 16px;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    }
+    .key-verse-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--antique-gold);
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .key-verse-quote {
+      font-family: "Noto Serif TC", serif;
+      font-size: 14.5px;
+      line-height: 1.7;
+      color: var(--charcoal);
+      font-style: normal;
+    }
+
+    .meta-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--ivory);
+    }
+    .meta-label {
+      color: var(--text-muted);
+    }
+    .meta-value {
+      font-weight: 600;
+      color: var(--charcoal);
+    }
+
+    .tags-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .tag-chip {
+      background-color: var(--ivory);
+      color: var(--slate-blue);
+      padding: 3px 9px;
+      border-radius: 12px;
+      font-size: 11.5px;
+    }
+
+    .drawer-footer {
+      padding: 12px 20px;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      background-color: var(--ivory-light);
+    }
+    .drawer-nav-btn {
+      background-color: var(--warm-white);
+      border: 1px solid var(--border-color);
+      padding: 6px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      color: var(--charcoal);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+    .drawer-nav-btn:hover {
+      border-color: var(--antique-gold);
+      background-color: #FFFFFF;
+    }
+
+    /* About Modal */
+    .modal-backdrop {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: rgba(43,43,43,0.45);
+      backdrop-filter: blur(3px);
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .modal-box {
+      background-color: #FFFFFF;
+      width: 560px;
+      max-width: 90vw;
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+    }
+    .modal-header {
+      padding: 16px 20px;
+      background-color: var(--warm-white);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-header h3 {
+      font-size: 16.5px;
+      font-weight: 700;
+      color: var(--charcoal);
+    }
+    .modal-body {
+      padding: 22px;
+      font-size: 13.5px;
+      line-height: 1.68;
+      color: var(--charcoal);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: 70vh;
+      overflow-y: auto;
+    }
+    .color-swatches {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .swatch-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .swatch-box {
+      width: 22px;
+      height: 22px;
+      border-radius: 4px;
+      border: 1px solid rgba(0,0,0,0.1);
+    }
+    .modal-footer {
+      padding: 12px 20px;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      justify-content: flex-end;
+      background-color: var(--warm-white);
+    }
+    .modal-close-btn {
+      background-color: var(--antique-gold);
+      color: #FFFFFF;
+      border: none;
+      padding: 7px 18px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .modal-close-btn:hover {
+      background-color: var(--antique-gold-hover);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- App Header / Toolbar -->
+  <header class="app-header">
+    <div class="header-left">
+      <div class="brand-title">
+        <span class="brand-main">詩篇探索</span>
+        <span class="brand-sub">Psalms Explorer</span>
+      </div>
+      <a href="javascript:void(0)" class="header-link" id="about-btn">關於 (About)</a>
+    </div>
+
+    <div class="header-right">
+      <div class="view-switcher">
+        <button class="view-tab-btn" data-view="order">按順序 In Order</button>
+        <span class="view-tab-sep">|</span>
+        <button class="view-tab-btn active" data-view="genre">按類型 By Genre</button>
+        <span class="view-tab-sep">|</span>
+        <button class="view-tab-btn" data-view="structure">按結構 By Structure</button>
+        <span class="view-tab-sep">|</span>
+        <button class="view-tab-btn" data-view="author">按作者 By Author</button>
+        <span class="view-tab-sep">|</span>
+        <button class="view-tab-btn" data-view="book">按卷冊 By Book</button>
+      </div>
+
+      <div class="header-actions">
+        <button class="icon-btn" title="前一篇 (‹)" id="prev-ps-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <button class="icon-btn" title="下一篇 (›)" id="next-ps-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </button>
+        <button class="icon-btn" title="關於與說明" id="menu-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="1.2"></circle>
+            <circle cx="12" cy="5" r="1.2"></circle>
+            <circle cx="12" cy="19" r="1.2"></circle>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="app-main">
+    <!-- Collapsible Sidebar (Only Genre, Book, and Author) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="search-box">
+          <span class="search-icon">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </span>
+          <input type="text" id="search-input" placeholder="搜尋經文 / 篇號 / 主題 (例: 23, 119)..." autocomplete="off">
+          <span class="search-clear" id="search-clear-btn">&times;</span>
+        </div>
+        <span class="sidebar-collapse-btn" id="sidebar-collapse-btn" title="收合側邊欄">&laquo;</span>
+      </div>
+
+      <div class="sidebar-content">
+        <!-- Genre Section -->
+        <div class="facet-section" id="genre-facet">
+          <div class="facet-header">
+            <span class="facet-title">類型 Genre</span>
+            <div class="facet-sort-toggle">
+              <button class="sort-btn active" data-sort="count" data-section="genre">按數量</button>
+              <span>|</span>
+              <button class="sort-btn" data-sort="alpha" data-section="genre">A-Z</button>
+            </div>
+          </div>
+          <ul class="facet-list" id="genre-list"></ul>
+        </div>
+
+        <!-- Book Section -->
+        <div class="facet-section" id="book-facet">
+          <div class="facet-header">
+            <span class="facet-title">卷冊 Book</span>
+            <div class="facet-sort-toggle">
+              <button class="sort-btn active" data-sort="order" data-section="book">按次序</button>
+              <span>|</span>
+              <button class="sort-btn" data-sort="count" data-section="book">按數量</button>
+            </div>
+          </div>
+          <ul class="facet-list" id="book-list"></ul>
+        </div>
+
+        <!-- Attribution Section -->
+        <div class="facet-section" id="author-facet">
+          <div class="facet-header">
+            <span class="facet-title">作者歸屬 Attribution</span>
+            <div class="facet-sort-toggle">
+              <button class="sort-btn active" data-sort="count" data-section="author">按數量</button>
+              <span>|</span>
+              <button class="sort-btn" data-sort="alpha" data-section="author">A-Z</button>
+            </div>
+          </div>
+          <ul class="facet-list" id="author-list"></ul>
+          <a class="facet-more-btn" href="javascript:void(0)" id="author-toggle-btn">
+            <span id="author-toggle-text">更多 &raquo;</span>
+          </a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Floating Toggle Button when Sidebar Collapsed -->
+    <button class="sidebar-floating-toggle" id="sidebar-expand-btn" title="展開側邊欄">&raquo;</button>
+
+    <!-- Center Chart Canvas -->
+    <div class="chart-container" id="canvas-container">
+      <div class="canvas-status-bar">
+        <span class="all-count-tag" id="all-count-indicator">全部 150</span>
+        <div class="active-filter-badge" id="active-filter-badge">
+          <span id="active-filter-text">篩選條件</span>
+          <button class="clear-filter-btn" id="clear-filter-btn" title="清除篩選">&times;</button>
+        </div>
+      </div>
+
+      <!-- Floating Zoom Controls -->
+      <div class="zoom-controls">
+        <button class="zoom-btn" id="zoom-in-btn" title="放大 (Zoom In)">+</button>
+        <button class="zoom-btn" id="zoom-out-btn" title="縮小 (Zoom Out)">&minus;</button>
+        <button class="zoom-btn" id="zoom-reset-btn" title="重置檢視 (Reset Zoom)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+        </button>
+      </div>
+
+      <!-- D3 SVG -->
+      <svg id="chart-svg"></svg>
+
+      <!-- Hover Tooltip (Screenshot replica) -->
+      <div class="tooltip-card" id="tooltip-card">
+        <div class="tooltip-title" id="tt-title">Psalm 1</div>
+        <div class="tooltip-subtitle" id="tt-subtitle">The Ways of the Righteous and the Wicked</div>
+        <div class="tooltip-grid">
+          <span class="tooltip-key">類型 Genre</span>
+          <span class="tooltip-val" id="tt-genre">Wisdom</span>
+
+          <span class="tooltip-key">卷冊 Book</span>
+          <span class="tooltip-val" id="tt-book">Book I</span>
+
+          <span class="tooltip-key">作者 Attribution</span>
+          <span class="tooltip-val" id="tt-author">Anonymous</span>
+
+          <span class="tooltip-key">結構 Structure</span>
+          <span class="tooltip-val" id="tt-structure">Chiasm</span>
+
+          <span class="tooltip-key">主題 Themes</span>
+          <span class="tooltip-val" id="tt-themes">Blessing; Commitment...</span>
+        </div>
+      </div>
+
+      <!-- Detail Inspection Drawer (Click to open) -->
+      <div class="detail-drawer" id="detail-drawer">
+        <div class="drawer-header">
+          <div class="drawer-header-content">
+            <div class="drawer-badge" id="drawer-badge">智慧詩</div>
+            <div class="drawer-title" id="drawer-title">詩篇第 1 篇</div>
+            <div class="drawer-subtitle" id="drawer-subtitle">義人與惡人的道路 / The Ways of the Righteous</div>
+          </div>
+          <button class="drawer-close-btn" id="drawer-close-btn">&times;</button>
+        </div>
+        <div class="drawer-body">
+          <div class="key-verse-card">
+            <div class="key-verse-title">代表金句 KEY VERSE</div>
+            <div class="key-verse-quote" id="drawer-key-verse">
+              「惟喜愛耶和華的律法，晝夜思想，這人便為有福！」
+            </div>
+          </div>
+
+          <div class="meta-list">
+            <div class="meta-row">
+              <span class="meta-label">卷冊 (Book)</span>
+              <span class="meta-value" id="drawer-book">卷一 (Book I)</span>
+            </div>
+            <div class="meta-row">
+              <span class="meta-label">篇章節數 (Verses)</span>
+              <span class="meta-value" id="drawer-verses">6 節</span>
+            </div>
+            <div class="meta-row">
+              <span class="meta-label">作者 (Author)</span>
+              <span class="meta-value" id="drawer-author">大衛 (David)</span>
+            </div>
+            <div class="meta-row">
+              <span class="meta-label">詩體結構 (Structure)</span>
+              <span class="meta-value" id="drawer-structure">交叉對稱結構、詩節</span>
+            </div>
+          </div>
+
+          <div>
+            <div class="meta-label" style="font-size:12.5px; margin-bottom: 6px;">神學主題 (Themes)</div>
+            <div class="tags-container" id="drawer-themes"></div>
+          </div>
+
+          <div>
+            <div class="meta-label" style="font-size:12.5px; margin-bottom: 6px;">禮儀與文體標籤 (Tags)</div>
+            <div class="tags-container" id="drawer-tags"></div>
+          </div>
+        </div>
+
+        <div class="drawer-footer">
+          <button class="drawer-nav-btn" id="drawer-prev-btn">&laquo; 上一篇</button>
+          <button class="drawer-nav-btn" id="drawer-next-btn">下一篇 &raquo;</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- About Modal -->
+  <div class="modal-backdrop" id="about-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>關於「詩篇探索」 (About Psalms Explorer)</h3>
+        <span class="tab-close" id="modal-close-x">&times;</span>
+      </div>
+      <div class="modal-body">
+        <p><strong>詩篇探索 (Psalms Explorer)</strong> 是一個專為研讀聖經詩篇 150 篇設計的高解析度互動數據視覺化工具，依據基督教傳統分類及結構學術研究精心構建。</p>
+        
+        <p>每個氣泡的大小嚴格按該篇之<strong>經文節數</strong>（如第 119 篇 176 節最宏大，第 117 篇 2 節最精短）等比映射，讓讀者直觀感受詩篇各篇的長度與分佈律動。</p>
+
+        <p><strong>五大探索維度：</strong></p>
+        <ul style="padding-left: 20px; font-size: 13px;">
+          <li><strong>按類型 (By Genre)</strong>：精確聚集為 7 大類別（哀歌 59、讚美詩 41、頌歌 17、君王詩 10、智慧詩 9、感恩詩 8、信靠詩 6）。</li>
+          <li><strong>按順序 (In Order)</strong>：依 1 至 150 篇流暢順序排列。</li>
+          <li><strong>按卷冊 (By Book)</strong>：五卷傳統分冊（卷一至卷五）。</li>
+          <li><strong>按作者 (By Author)</strong>：大衛（74 篇）、佚名（48 篇）、亞薩（12 篇）、可拉後裔（12 篇）等歷史歸屬。</li>
+          <li><strong>按結構 (By Structure)</strong>：交叉對稱、字母詩（離道詩）等修辭結構。</li>
+        </ul>
+
+        <div>
+          <strong>品牌設計色彩規範：</strong>
+          <div class="color-swatches">
+            <div class="swatch-item">
+              <div class="swatch-box" style="background:#2B2B2B;"></div>
+              <span>炭灰 Charcoal</span>
+            </div>
+            <div class="swatch-item">
+              <div class="swatch-box" style="background:#F5F3EE; border:1px solid #ccc;"></div>
+              <span>温暖白 Warm White</span>
+            </div>
+            <div class="swatch-item">
+              <div class="swatch-box" style="background:#C8A96A;"></div>
+              <span>古金 Antique Gold</span>
+            </div>
+            <div class="swatch-item">
+              <div class="swatch-box" style="background:#4A5D73;"></div>
+              <span>靛藍 Slate Blue</span>
+            </div>
+            <div class="swatch-item">
+              <div class="swatch-box" style="background:#EAE6DC; border:1px solid #ccc;"></div>
+              <span>柔米 Ivory</span>
+            </div>
+            <div class="swatch-item">
+              <div class="swatch-box" style="background:#D6A84C;"></div>
+              <span>琥珀 Amber</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="modal-close-btn" id="modal-close-btn">確定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Psalms Complete Dataset -->
+  <script>
+    const PSALMS_DATA = [{"id": 1, "verses": 6, "title_zh": "詩篇第1篇", "title_en": "Psalm 1", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Wisdom", "genre_zh": "智慧詩", "book": "Book I", "book_zh": "卷一", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Righteousness", "Discipleship", "Wisdom", "Torah / God's Word"], "themes_zh": ["公義", "門徒之道", "屬天智慧", "律法聖道"], "tags": [], "tags_zh": []}, {"id": 2, "verses": 12, "title_zh": "詩篇第2篇", "title_en": "Psalm 2", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Royal", "genre_zh": "君王詩", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Messianic", "Righteousness", "Worship"], "themes_zh": ["彌賽亞受膏", "公義統治", "敬拜大君王"], "tags": ["Messianic"], "tags_zh": ["彌賽亞詩"]}, {"id": 3, "verses": 8, "title_zh": "詩篇第3篇", "title_en": "Psalm 3", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 4, "verses": 8, "title_zh": "詩篇第4篇", "title_en": "Psalm 4", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 5, "verses": 12, "title_zh": "詩篇第5篇", "title_en": "Psalm 5", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 6, "verses": 10, "title_zh": "詩篇第6篇", "title_en": "Psalm 6", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 7, "verses": 17, "title_zh": "詩篇第7篇", "title_en": "Psalm 7", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 8, "verses": 9, "title_zh": "詩篇第8篇", "title_en": "Psalm 8", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 9, "verses": 20, "title_zh": "詩篇第9篇", "title_en": "Psalm 9", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe", "Acrostic"], "structures_zh": ["詩節", "字母詩 / 離道詩"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 10, "verses": 18, "title_zh": "詩篇第10篇", "title_en": "Psalm 10", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book I", "book_zh": "卷一", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe", "Acrostic"], "structures_zh": ["詩節", "字母詩 / 離道詩"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 11, "verses": 7, "title_zh": "詩篇第11篇", "title_en": "Psalm 11", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Trust", "genre_zh": "信靠詩", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Faith", "Protection", "Providence"], "themes_zh": ["堅定信心", "避難所", "上帝的眷顧"], "tags": [], "tags_zh": []}, {"id": 12, "verses": 8, "title_zh": "詩篇第12篇", "title_en": "Psalm 12", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 13, "verses": 6, "title_zh": "詩篇第13篇", "title_en": "Psalm 13", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 14, "verses": 7, "title_zh": "詩篇第14篇", "title_en": "Psalm 14", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 15, "verses": 5, "title_zh": "詩篇第15篇", "title_en": "Psalm 15", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Hymn", "genre_zh": "頌歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 16, "verses": 11, "title_zh": "詩篇第16篇", "title_en": "Psalm 16", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Trust", "genre_zh": "信靠詩", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Faith", "Protection", "Providence"], "themes_zh": ["堅定信心", "避難所", "上帝的眷顧"], "tags": ["Messianic"], "tags_zh": ["彌賽亞詩"]}, {"id": 17, "verses": 15, "title_zh": "詩篇第17篇", "title_en": "Psalm 17", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 18, "verses": 50, "title_zh": "詩篇第18篇", "title_en": "Psalm 18", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Royal", "genre_zh": "君王詩", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Messianic", "Righteousness", "Worship"], "themes_zh": ["彌賽亞受膏", "公義統治", "敬拜大君王"], "tags": [], "tags_zh": []}, {"id": 19, "verses": 14, "title_zh": "詩篇第19篇", "title_en": "Psalm 19", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Wisdom", "genre_zh": "智慧詩", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Righteousness", "Discipleship", "Wisdom", "Torah / God's Word"], "themes_zh": ["公義", "門徒之道", "屬天智慧", "律法聖道"], "tags": [], "tags_zh": []}, {"id": 20, "verses": 9, "title_zh": "詩篇第20篇", "title_en": "Psalm 20", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Royal", "genre_zh": "君王詩", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Messianic", "Righteousness", "Worship"], "themes_zh": ["彌賽亞受膏", "公義統治", "敬拜大君王"], "tags": [], "tags_zh": []}, {"id": 21, "verses": 13, "title_zh": "詩篇第21篇", "title_en": "Psalm 21", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Royal", "genre_zh": "君王詩", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Messianic", "Righteousness", "Worship"], "themes_zh": ["彌賽亞受膏", "公義統治", "敬拜大君王"], "tags": [], "tags_zh": []}, {"id": 22, "verses": 31, "title_zh": "詩篇第22篇", "title_en": "Psalm 22", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": ["Messianic"], "tags_zh": ["彌賽亞詩"]}, {"id": 23, "verses": 6, "title_zh": "詩篇第23篇", "title_en": "Psalm 23", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Trust", "genre_zh": "信靠詩", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Faith", "Protection", "Providence", "Guidance & Peace"], "themes_zh": ["堅定信心", "避難所", "上帝的眷顧", "引導與平安"], "tags": [], "tags_zh": []}, {"id": 24, "verses": 10, "title_zh": "詩篇第24篇", "title_en": "Psalm 24", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Hymn", "genre_zh": "頌歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 25, "verses": 22, "title_zh": "詩篇第25篇", "title_en": "Psalm 25", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe", "Acrostic"], "structures_zh": ["詩節", "字母詩 / 離道詩"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 26, "verses": 12, "title_zh": "詩篇第26篇", "title_en": "Psalm 26", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 27, "verses": 14, "title_zh": "詩篇第27篇", "title_en": "Psalm 27", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 28, "verses": 9, "title_zh": "詩篇第28篇", "title_en": "Psalm 28", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 29, "verses": 11, "title_zh": "詩篇第29篇", "title_en": "Psalm 29", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 30, "verses": 12, "title_zh": "詩篇第30篇", "title_en": "Psalm 30", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Thanksgiving", "genre_zh": "感恩詩", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Thanksgiving", "Providence", "Faith"], "themes_zh": ["感恩謝恩", "上帝的眷顧", "信心見證"], "tags": [], "tags_zh": []}, {"id": 31, "verses": 24, "title_zh": "詩篇第31篇", "title_en": "Psalm 31", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 32, "verses": 11, "title_zh": "詩篇第32篇", "title_en": "Psalm 32", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Thanksgiving", "genre_zh": "感恩詩", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Thanksgiving", "Providence", "Faith", "Repentance & Forgiveness"], "themes_zh": ["感恩謝恩", "上帝的眷顧", "信心見證", "悔改赦罪"], "tags": [], "tags_zh": []}, {"id": 33, "verses": 22, "title_zh": "詩篇第33篇", "title_en": "Psalm 33", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book I", "book_zh": "卷一", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous", "David (LXX)"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 34, "verses": 22, "title_zh": "詩篇第34篇", "title_en": "Psalm 34", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Thanksgiving", "genre_zh": "感恩詩", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe", "Acrostic"], "structures_zh": ["詩節", "字母詩 / 離道詩"], "themes": ["Thanksgiving", "Providence", "Faith"], "themes_zh": ["感恩謝恩", "上帝的眷顧", "信心見證"], "tags": [], "tags_zh": []}, {"id": 35, "verses": 28, "title_zh": "詩篇第35篇", "title_en": "Psalm 35", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 36, "verses": 12, "title_zh": "詩篇第36篇", "title_en": "Psalm 36", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 37, "verses": 40, "title_zh": "詩篇第37篇", "title_en": "Psalm 37", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Wisdom", "genre_zh": "智慧詩", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe", "Acrostic"], "structures_zh": ["詩節", "字母詩 / 離道詩"], "themes": ["Righteousness", "Discipleship", "Wisdom"], "themes_zh": ["公義", "門徒之道", "屬天智慧"], "tags": [], "tags_zh": []}, {"id": 38, "verses": 22, "title_zh": "詩篇第38篇", "title_en": "Psalm 38", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 39, "verses": 13, "title_zh": "詩篇第39篇", "title_en": "Psalm 39", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 40, "verses": 17, "title_zh": "詩篇第40篇", "title_en": "Psalm 40", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Thanksgiving", "genre_zh": "感恩詩", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Thanksgiving", "Providence", "Faith"], "themes_zh": ["感恩謝恩", "上帝的眷顧", "信心見證"], "tags": [], "tags_zh": []}, {"id": 41, "verses": 13, "title_zh": "詩篇第41篇", "title_en": "Psalm 41", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book I", "book_zh": "卷一", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 42, "verses": 11, "title_zh": "詩篇第42篇", "title_en": "Psalm 42", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book II", "book_zh": "卷二", "author": "Korahites", "author_zh": "可拉後裔", "author_tags": ["Korahites"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 43, "verses": 5, "title_zh": "詩篇第43篇", "title_en": "Psalm 43", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book II", "book_zh": "卷二", "author": "Korahites", "author_zh": "可拉後裔", "author_tags": ["Korahites", "David (LXX)"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 44, "verses": 26, "title_zh": "詩篇第44篇", "title_en": "Psalm 44", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book II", "book_zh": "卷二", "author": "Korahites", "author_zh": "可拉後裔", "author_tags": ["Korahites"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 45, "verses": 17, "title_zh": "詩篇第45篇", "title_en": "Psalm 45", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Royal", "genre_zh": "君王詩", "book": "Book II", "book_zh": "卷二", "author": "Korahites", "author_zh": "可拉後裔", "author_tags": ["Korahites"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Messianic", "Righteousness", "Worship"], "themes_zh": ["彌賽亞受膏", "公義統治", "敬拜大君王"], "tags": ["Messianic"], "tags_zh": ["彌賽亞詩"]}, {"id": 46, "verses": 11, "title_zh": "詩篇第46篇", "title_en": "Psalm 46", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book II", "book_zh": "卷二", "author": "Korahites", "author_zh": "可拉後裔", "author_tags": ["Korahites"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 47, "verses": 9, "title_zh": "詩篇第47篇", "title_en": "Psalm 47", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book II", "book_zh": "卷二", "author": "Korahites", "author_zh": "可拉後裔", "author_tags": ["Korahites"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 48, "verses": 14, "title_zh": "詩篇第48篇", "title_en": "Psalm 48", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book II", "book_zh": "卷二", "author": "Korahites", "author_zh": "可拉後裔", "author_tags": ["Korahites"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 49, "verses": 20, "title_zh": "詩篇第49篇", "title_en": "Psalm 49", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Wisdom", "genre_zh": "智慧詩", "book": "Book II", "book_zh": "卷二", "author": "Korahites", "author_zh": "可拉後裔", "author_tags": ["Korahites"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Righteousness", "Discipleship", "Wisdom"], "themes_zh": ["公義", "門徒之道", "屬天智慧"], "tags": [], "tags_zh": []}, {"id": 50, "verses": 23, "title_zh": "詩篇第50篇", "title_en": "Psalm 50", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Wisdom", "genre_zh": "智慧詩", "book": "Book II", "book_zh": "卷二", "author": "Asaph", "author_zh": "亞薩", "author_tags": ["Asaph"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Righteousness", "Discipleship", "Wisdom"], "themes_zh": ["公義", "門徒之道", "屬天智慧"], "tags": [], "tags_zh": []}, {"id": 51, "verses": 19, "title_zh": "詩篇第51篇", "title_en": "Psalm 51", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book II", "book_zh": "卷二", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Petitionary Prayer", "Faith", "Deliverance", "Repentance & Forgiveness"], "themes_zh": ["懇求祈禱", "信心", "求神拯救", "悔改赦罪"], "tags": [], "tags_zh": []}, {"id": 52, "verses": 9, "title_zh": "詩篇第52篇", "title_en": "Psalm 52", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book II", "book_zh": "卷二", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 53, "verses": 6, "title_zh": "詩篇第53篇", "title_en": "Psalm 53", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book II", "book_zh": "卷二", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 54, "verses": 7, "title_zh": "詩篇第54篇", "title_en": "Psalm 54", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book II", "book_zh": "卷二", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 55, "verses": 23, "title_zh": "詩篇第55篇", "title_en": "Psalm 55", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book II", "book_zh": "卷二", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 56, "verses": 13, "title_zh": "詩篇第56篇", "title_en": "Psalm 56", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book II", "book_zh": "卷二", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 57, "verses": 11, "title_zh": "詩篇第57篇", "title_en": "Psalm 57", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book II", "book_zh": "卷二", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 58, "verses": 11, "title_zh": "詩篇第58篇", "title_en": "Psalm 58", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book II", "book_zh": "卷二", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 59, "verses": 17, "title_zh": "詩篇第59篇", "title_en": "Psalm 59", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book II", "book_zh": "卷二", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 60, "verses": 12, "title_zh": "詩篇第60篇", "title_en": "Psalm 60", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book II", "book_zh": "卷二", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 61, "verses": 8, "title_zh": "詩篇第61篇", "title_en": "Psalm 61", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book II", "book_zh": "卷二", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 62, "verses": 12, "title_zh": "詩篇第62篇", "title_en": "Psalm 62", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Trust", "genre_zh": "信靠詩", "book": "Book II", "book_zh": "卷二", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Faith", "Protection", "Providence"], "themes_zh": ["堅定信心", "避難所", "上帝的眷顧"], "tags": [], "tags_zh": []}, {"id": 63, "verses": 11, "title_zh": "詩篇第63篇", "title_en": "Psalm 63", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Trust", "genre_zh": "信靠詩", "book": "Book II", "book_zh": "卷二", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Faith", "Protection", "Providence"], "themes_zh": ["堅定信心", "避難所", "上帝的眷顧"], "tags": [], "tags_zh": []}, {"id": 64, "verses": 10, "title_zh": "詩篇第64篇", "title_en": "Psalm 64", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book II", "book_zh": "卷二", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 65, "verses": 13, "title_zh": "詩篇第65篇", "title_en": "Psalm 65", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book II", "book_zh": "卷二", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 66, "verses": 20, "title_zh": "詩篇第66篇", "title_en": "Psalm 66", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book II", "book_zh": "卷二", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 67, "verses": 7, "title_zh": "詩篇第67篇", "title_en": "Psalm 67", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book II", "book_zh": "卷二", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous", "David (LXX)"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 68, "verses": 35, "title_zh": "詩篇第68篇", "title_en": "Psalm 68", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book II", "book_zh": "卷二", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 69, "verses": 36, "title_zh": "詩篇第69篇", "title_en": "Psalm 69", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book II", "book_zh": "卷二", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 70, "verses": 5, "title_zh": "詩篇第70篇", "title_en": "Psalm 70", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book II", "book_zh": "卷二", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 71, "verses": 24, "title_zh": "詩篇第71篇", "title_en": "Psalm 71", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book II", "book_zh": "卷二", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous", "David (LXX)"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 72, "verses": 20, "title_zh": "詩篇第72篇", "title_en": "Psalm 72", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Royal", "genre_zh": "君王詩", "book": "Book II", "book_zh": "卷二", "author": "Solomon", "author_zh": "所羅門", "author_tags": ["Solomon"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Messianic", "Righteousness", "Worship"], "themes_zh": ["彌賽亞受膏", "公義統治", "敬拜大君王"], "tags": ["Messianic"], "tags_zh": ["彌賽亞詩"]}, {"id": 73, "verses": 28, "title_zh": "詩篇第73篇", "title_en": "Psalm 73", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Wisdom", "genre_zh": "智慧詩", "book": "Book III", "book_zh": "卷三", "author": "Asaph", "author_zh": "亞薩", "author_tags": ["Asaph"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Righteousness", "Discipleship", "Wisdom"], "themes_zh": ["公義", "門徒之道", "屬天智慧"], "tags": [], "tags_zh": []}, {"id": 74, "verses": 23, "title_zh": "詩篇第74篇", "title_en": "Psalm 74", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book III", "book_zh": "卷三", "author": "Asaph", "author_zh": "亞薩", "author_tags": ["Asaph"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 75, "verses": 10, "title_zh": "詩篇第75篇", "title_en": "Psalm 75", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Thanksgiving", "genre_zh": "感恩詩", "book": "Book III", "book_zh": "卷三", "author": "Asaph", "author_zh": "亞薩", "author_tags": ["Asaph"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Thanksgiving", "Providence", "Faith"], "themes_zh": ["感恩謝恩", "上帝的眷顧", "信心見證"], "tags": [], "tags_zh": []}, {"id": 76, "verses": 12, "title_zh": "詩篇第76篇", "title_en": "Psalm 76", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book III", "book_zh": "卷三", "author": "Asaph", "author_zh": "亞薩", "author_tags": ["Asaph"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 77, "verses": 20, "title_zh": "詩篇第77篇", "title_en": "Psalm 77", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book III", "book_zh": "卷三", "author": "Asaph", "author_zh": "亞薩", "author_tags": ["Asaph"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 78, "verses": 72, "title_zh": "詩篇第78篇", "title_en": "Psalm 78", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Wisdom", "genre_zh": "智慧詩", "book": "Book III", "book_zh": "卷三", "author": "Asaph", "author_zh": "亞薩", "author_tags": ["Asaph"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Righteousness", "Discipleship", "Wisdom"], "themes_zh": ["公義", "門徒之道", "屬天智慧"], "tags": [], "tags_zh": []}, {"id": 79, "verses": 13, "title_zh": "詩篇第79篇", "title_en": "Psalm 79", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book III", "book_zh": "卷三", "author": "Asaph", "author_zh": "亞薩", "author_tags": ["Asaph"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 80, "verses": 19, "title_zh": "詩篇第80篇", "title_en": "Psalm 80", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book III", "book_zh": "卷三", "author": "Asaph", "author_zh": "亞薩", "author_tags": ["Asaph"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 81, "verses": 16, "title_zh": "詩篇第81篇", "title_en": "Psalm 81", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book III", "book_zh": "卷三", "author": "Asaph", "author_zh": "亞薩", "author_tags": ["Asaph"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 82, "verses": 8, "title_zh": "詩篇第82篇", "title_en": "Psalm 82", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book III", "book_zh": "卷三", "author": "Asaph", "author_zh": "亞薩", "author_tags": ["Asaph"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 83, "verses": 18, "title_zh": "詩篇第83篇", "title_en": "Psalm 83", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book III", "book_zh": "卷三", "author": "Asaph", "author_zh": "亞薩", "author_tags": ["Asaph"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 84, "verses": 12, "title_zh": "詩篇第84篇", "title_en": "Psalm 84", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book III", "book_zh": "卷三", "author": "Korahites", "author_zh": "可拉後裔", "author_tags": ["Korahites"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 85, "verses": 13, "title_zh": "詩篇第85篇", "title_en": "Psalm 85", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book III", "book_zh": "卷三", "author": "Korahites", "author_zh": "可拉後裔", "author_tags": ["Korahites"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 86, "verses": 17, "title_zh": "詩篇第86篇", "title_en": "Psalm 86", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book III", "book_zh": "卷三", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 87, "verses": 7, "title_zh": "詩篇第87篇", "title_en": "Psalm 87", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book III", "book_zh": "卷三", "author": "Korahites", "author_zh": "可拉後裔", "author_tags": ["Korahites"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 88, "verses": 18, "title_zh": "詩篇第88篇", "title_en": "Psalm 88", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book III", "book_zh": "卷三", "author": "Korahites", "author_zh": "可拉後裔", "author_tags": ["Korahites"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 89, "verses": 52, "title_zh": "詩篇第89篇", "title_en": "Psalm 89", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Royal", "genre_zh": "君王詩", "book": "Book III", "book_zh": "卷三", "author": "Ethan", "author_zh": "以探", "author_tags": ["Ethan"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Messianic", "Righteousness", "Worship"], "themes_zh": ["彌賽亞受膏", "公義統治", "敬拜大君王"], "tags": ["Messianic"], "tags_zh": ["彌賽亞詩"]}, {"id": 90, "verses": 17, "title_zh": "詩篇第90篇", "title_en": "Psalm 90", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book IV", "book_zh": "卷四", "author": "Moses", "author_zh": "摩西", "author_tags": ["Moses"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 91, "verses": 16, "title_zh": "詩篇第91篇", "title_en": "Psalm 91", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Trust", "genre_zh": "信靠詩", "book": "Book IV", "book_zh": "卷四", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous", "David (LXX)"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Faith", "Protection", "Providence", "Guidance & Peace"], "themes_zh": ["堅定信心", "避難所", "上帝的眷顧", "引導與平安"], "tags": [], "tags_zh": []}, {"id": 92, "verses": 15, "title_zh": "詩篇第92篇", "title_en": "Psalm 92", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book IV", "book_zh": "卷四", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 93, "verses": 5, "title_zh": "詩篇第93篇", "title_en": "Psalm 93", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book IV", "book_zh": "卷四", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous", "David (LXX)"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 94, "verses": 23, "title_zh": "詩篇第94篇", "title_en": "Psalm 94", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book IV", "book_zh": "卷四", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous", "David (LXX)"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 95, "verses": 11, "title_zh": "詩篇第95篇", "title_en": "Psalm 95", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book IV", "book_zh": "卷四", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous", "David (LXX)"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 96, "verses": 13, "title_zh": "詩篇第96篇", "title_en": "Psalm 96", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book IV", "book_zh": "卷四", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous", "David (LXX)"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 97, "verses": 12, "title_zh": "詩篇第97篇", "title_en": "Psalm 97", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book IV", "book_zh": "卷四", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous", "David (LXX)"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 98, "verses": 9, "title_zh": "詩篇第98篇", "title_en": "Psalm 98", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book IV", "book_zh": "卷四", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous", "David (LXX)"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 99, "verses": 9, "title_zh": "詩篇第99篇", "title_en": "Psalm 99", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book IV", "book_zh": "卷四", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous", "David (LXX)"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 100, "verses": 5, "title_zh": "詩篇第100篇", "title_en": "Psalm 100", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book IV", "book_zh": "卷四", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 101, "verses": 8, "title_zh": "詩篇第101篇", "title_en": "Psalm 101", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Royal", "genre_zh": "君王詩", "book": "Book IV", "book_zh": "卷四", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Messianic", "Righteousness", "Worship"], "themes_zh": ["彌賽亞受膏", "公義統治", "敬拜大君王"], "tags": [], "tags_zh": []}, {"id": 102, "verses": 28, "title_zh": "詩篇第102篇", "title_en": "Psalm 102", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book IV", "book_zh": "卷四", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 103, "verses": 22, "title_zh": "詩篇第103篇", "title_en": "Psalm 103", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book IV", "book_zh": "卷四", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 104, "verses": 35, "title_zh": "詩篇第104篇", "title_en": "Psalm 104", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book IV", "book_zh": "卷四", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 105, "verses": 45, "title_zh": "詩篇第105篇", "title_en": "Psalm 105", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book IV", "book_zh": "卷四", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 106, "verses": 48, "title_zh": "詩篇第106篇", "title_en": "Psalm 106", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book IV", "book_zh": "卷四", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 107, "verses": 43, "title_zh": "詩篇第107篇", "title_en": "Psalm 107", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Thanksgiving", "genre_zh": "感恩詩", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Thanksgiving", "Providence", "Faith"], "themes_zh": ["感恩謝恩", "上帝的眷顧", "信心見證"], "tags": [], "tags_zh": []}, {"id": 108, "verses": 13, "title_zh": "詩篇第108篇", "title_en": "Psalm 108", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book V", "book_zh": "卷五", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 109, "verses": 31, "title_zh": "詩篇第109篇", "title_en": "Psalm 109", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book V", "book_zh": "卷五", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 110, "verses": 7, "title_zh": "詩篇第110篇", "title_en": "Psalm 110", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Royal", "genre_zh": "君王詩", "book": "Book V", "book_zh": "卷五", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Messianic", "Righteousness", "Worship"], "themes_zh": ["彌賽亞受膏", "公義統治", "敬拜大君王"], "tags": ["Messianic"], "tags_zh": ["彌賽亞詩"]}, {"id": 111, "verses": 10, "title_zh": "詩篇第111篇", "title_en": "Psalm 111", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe", "Acrostic"], "structures_zh": ["詩節", "字母詩 / 離道詩"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 112, "verses": 10, "title_zh": "詩篇第112篇", "title_en": "Psalm 112", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Wisdom", "genre_zh": "智慧詩", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe", "Acrostic"], "structures_zh": ["詩節", "字母詩 / 離道詩"], "themes": ["Righteousness", "Discipleship", "Wisdom"], "themes_zh": ["公義", "門徒之道", "屬天智慧"], "tags": [], "tags_zh": []}, {"id": 113, "verses": 9, "title_zh": "詩篇第113篇", "title_en": "Psalm 113", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 114, "verses": 8, "title_zh": "詩篇第114篇", "title_en": "Psalm 114", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 115, "verses": 18, "title_zh": "詩篇第115篇", "title_en": "Psalm 115", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 116, "verses": 19, "title_zh": "詩篇第116篇", "title_en": "Psalm 116", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Thanksgiving", "genre_zh": "感恩詩", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Thanksgiving", "Providence", "Faith"], "themes_zh": ["感恩謝恩", "上帝的眷顧", "信心見證"], "tags": [], "tags_zh": []}, {"id": 117, "verses": 2, "title_zh": "詩篇第117篇", "title_en": "Psalm 117", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 118, "verses": 29, "title_zh": "詩篇第118篇", "title_en": "Psalm 118", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Thanksgiving", "genre_zh": "感恩詩", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Thanksgiving", "Providence", "Faith"], "themes_zh": ["感恩謝恩", "上帝的眷顧", "信心見證"], "tags": [], "tags_zh": []}, {"id": 119, "verses": 176, "title_zh": "詩篇第119篇", "title_en": "Psalm 119", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Wisdom", "genre_zh": "智慧詩", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe", "Acrostic"], "structures_zh": ["詩節", "字母詩 / 離道詩"], "themes": ["Righteousness", "Discipleship", "Wisdom", "Torah / God's Word"], "themes_zh": ["公義", "門徒之道", "屬天智慧", "律法聖道"], "tags": [], "tags_zh": []}, {"id": 120, "verses": 7, "title_zh": "詩篇第120篇", "title_en": "Psalm 120", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Hymn", "genre_zh": "頌歌", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love", "Pilgrimage"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛", "朝聖登階"], "tags": ["Song of Ascents"], "tags_zh": ["上行之詩"]}, {"id": 121, "verses": 8, "title_zh": "詩篇第121篇", "title_en": "Psalm 121", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Hymn", "genre_zh": "頌歌", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love", "Guidance & Peace", "Pilgrimage"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛", "引導與平安", "朝聖登階"], "tags": ["Song of Ascents"], "tags_zh": ["上行之詩"]}, {"id": 122, "verses": 9, "title_zh": "詩篇第122篇", "title_en": "Psalm 122", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Hymn", "genre_zh": "頌歌", "book": "Book V", "book_zh": "卷五", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love", "Pilgrimage"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛", "朝聖登階"], "tags": ["Song of Ascents"], "tags_zh": ["上行之詩"]}, {"id": 123, "verses": 4, "title_zh": "詩篇第123篇", "title_en": "Psalm 123", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Hymn", "genre_zh": "頌歌", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love", "Pilgrimage"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛", "朝聖登階"], "tags": ["Song of Ascents"], "tags_zh": ["上行之詩"]}, {"id": 124, "verses": 8, "title_zh": "詩篇第124篇", "title_en": "Psalm 124", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Hymn", "genre_zh": "頌歌", "book": "Book V", "book_zh": "卷五", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love", "Pilgrimage"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛", "朝聖登階"], "tags": ["Song of Ascents"], "tags_zh": ["上行之詩"]}, {"id": 125, "verses": 5, "title_zh": "詩篇第125篇", "title_en": "Psalm 125", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Hymn", "genre_zh": "頌歌", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love", "Pilgrimage"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛", "朝聖登階"], "tags": ["Song of Ascents"], "tags_zh": ["上行之詩"]}, {"id": 126, "verses": 6, "title_zh": "詩篇第126篇", "title_en": "Psalm 126", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Hymn", "genre_zh": "頌歌", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love", "Pilgrimage"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛", "朝聖登階"], "tags": ["Song of Ascents"], "tags_zh": ["上行之詩"]}, {"id": 127, "verses": 5, "title_zh": "詩篇第127篇", "title_en": "Psalm 127", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Hymn", "genre_zh": "頌歌", "book": "Book V", "book_zh": "卷五", "author": "Solomon", "author_zh": "所羅門", "author_tags": ["Solomon"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love", "Pilgrimage"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛", "朝聖登階"], "tags": ["Song of Ascents"], "tags_zh": ["上行之詩"]}, {"id": 128, "verses": 6, "title_zh": "詩篇第128篇", "title_en": "Psalm 128", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Hymn", "genre_zh": "頌歌", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love", "Pilgrimage"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛", "朝聖登階"], "tags": ["Song of Ascents"], "tags_zh": ["上行之詩"]}, {"id": 129, "verses": 8, "title_zh": "詩篇第129篇", "title_en": "Psalm 129", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Hymn", "genre_zh": "頌歌", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love", "Pilgrimage"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛", "朝聖登階"], "tags": ["Song of Ascents"], "tags_zh": ["上行之詩"]}, {"id": 130, "verses": 8, "title_zh": "詩篇第130篇", "title_en": "Psalm 130", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Hymn", "genre_zh": "頌歌", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love", "Repentance & Forgiveness", "Pilgrimage"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛", "悔改赦罪", "朝聖登階"], "tags": ["Song of Ascents"], "tags_zh": ["上行之詩"]}, {"id": 131, "verses": 3, "title_zh": "詩篇第131篇", "title_en": "Psalm 131", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Hymn", "genre_zh": "頌歌", "book": "Book V", "book_zh": "卷五", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love", "Pilgrimage"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛", "朝聖登階"], "tags": ["Song of Ascents"], "tags_zh": ["上行之詩"]}, {"id": 132, "verses": 18, "title_zh": "詩篇第132篇", "title_en": "Psalm 132", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Hymn", "genre_zh": "頌歌", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love", "Pilgrimage"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛", "朝聖登階"], "tags": ["Song of Ascents"], "tags_zh": ["上行之詩"]}, {"id": 133, "verses": 3, "title_zh": "詩篇第133篇", "title_en": "Psalm 133", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Hymn", "genre_zh": "頌歌", "book": "Book V", "book_zh": "卷五", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love", "Pilgrimage"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛", "朝聖登階"], "tags": ["Song of Ascents"], "tags_zh": ["上行之詩"]}, {"id": 134, "verses": 3, "title_zh": "詩篇第134篇", "title_en": "Psalm 134", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Hymn", "genre_zh": "頌歌", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love", "Pilgrimage"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛", "朝聖登階"], "tags": ["Song of Ascents"], "tags_zh": ["上行之詩"]}, {"id": 135, "verses": 21, "title_zh": "詩篇第135篇", "title_en": "Psalm 135", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 136, "verses": 26, "title_zh": "詩篇第136篇", "title_en": "Psalm 136", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 137, "verses": 9, "title_zh": "詩篇第137篇", "title_en": "Psalm 137", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 138, "verses": 8, "title_zh": "詩篇第138篇", "title_en": "Psalm 138", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book V", "book_zh": "卷五", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 139, "verses": 24, "title_zh": "詩篇第139篇", "title_en": "Psalm 139", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book V", "book_zh": "卷五", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 140, "verses": 13, "title_zh": "詩篇第140篇", "title_en": "Psalm 140", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book V", "book_zh": "卷五", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 141, "verses": 10, "title_zh": "詩篇第141篇", "title_en": "Psalm 141", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book V", "book_zh": "卷五", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 142, "verses": 7, "title_zh": "詩篇第142篇", "title_en": "Psalm 142", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book V", "book_zh": "卷五", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 143, "verses": 12, "title_zh": "詩篇第143篇", "title_en": "Psalm 143", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Lament", "genre_zh": "哀歌", "book": "Book V", "book_zh": "卷五", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Petitionary Prayer", "Faith", "Deliverance"], "themes_zh": ["懇求祈禱", "信心", "求神拯救"], "tags": [], "tags_zh": []}, {"id": 144, "verses": 15, "title_zh": "詩篇第144篇", "title_en": "Psalm 144", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Royal", "genre_zh": "君王詩", "book": "Book V", "book_zh": "卷五", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Messianic", "Righteousness", "Worship"], "themes_zh": ["彌賽亞受膏", "公義統治", "敬拜大君王"], "tags": [], "tags_zh": []}, {"id": 145, "verses": 21, "title_zh": "詩篇第145篇", "title_en": "Psalm 145", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book V", "book_zh": "卷五", "author": "David", "author_zh": "大衛", "author_tags": ["David"], "structures": ["Strophe", "Acrostic"], "structures_zh": ["詩節", "字母詩 / 離道詩"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 146, "verses": 10, "title_zh": "詩篇第146篇", "title_en": "Psalm 146", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous", "Haggai (LXX)", "Zechariah (LXX)"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 147, "verses": 20, "title_zh": "詩篇第147篇", "title_en": "Psalm 147", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous", "Haggai (LXX)", "Zechariah (LXX)"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 148, "verses": 14, "title_zh": "詩篇第148篇", "title_en": "Psalm 148", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous", "Haggai (LXX)", "Zechariah (LXX)"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 149, "verses": 9, "title_zh": "詩篇第149篇", "title_en": "Psalm 149", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe"], "structures_zh": ["詩節"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}, {"id": 150, "verses": 6, "title_zh": "詩篇第150篇", "title_en": "Psalm 150", "key_verse": "敬畏耶和華是智慧的開端。", "genre": "Praise", "genre_zh": "讚美詩", "book": "Book V", "book_zh": "卷五", "author": "Anonymous", "author_zh": "佚名", "author_tags": ["Anonymous"], "structures": ["Strophe", "Chiasm"], "structures_zh": ["詩節", "交叉對稱結構"], "themes": ["Worship", "God's Faithfulness", "God's Love"], "themes_zh": ["敬拜讚美", "神的信實", "神的慈愛"], "tags": [], "tags_zh": []}];
+
+    // Genre Color Palette (Harmonized with Brand)
+    const GENRE_COLORS = {
+      'Lament': '#5680A6',       // 哀歌 (59)
+      'Praise': '#C96B68',       // 讚美詩 (41)
+      'Hymn': '#DC8851',         // 頌歌 (17)
+      'Royal': '#DF9E56',        // 君王詩 (10)
+      'Wisdom': '#E8C868',       // 智慧詩 (9)
+      'Thanksgiving': '#96BF6E', // 感恩詩 (8)
+      'Trust': '#66B6B8'         // 信靠詩 (6)
+    };
+
+    // State Variables
+    let currentView = 'genre'; // 'genre', 'order', 'structure', 'author', 'book'
+    let activeFilter = null;
+    let selectedPsalm = null;
+    let sortModes = {
+      genre: 'count',
+      book: 'order',
+      author: 'count'
+    };
+    let authorExpanded = false;
+
+    // DOM Elements
+    const svg = d3.select("#chart-svg");
+    const container = document.getElementById("canvas-container");
+    const tooltip = document.getElementById("tooltip-card");
+    const drawer = document.getElementById("detail-drawer");
+    const allCountIndicator = document.getElementById("all-count-indicator");
+    const filterBadge = document.getElementById("active-filter-badge");
+    const filterBadgeText = document.getElementById("active-filter-text");
+    const searchInput = document.getElementById("search-input");
+    const searchClearBtn = document.getElementById("search-clear-btn");
+
+    // Dimensions helper
+    function getDims() {
+      const rect = container.getBoundingClientRect();
+      return {
+        w: rect.width > 100 ? rect.width : (window.innerWidth - 275),
+        h: rect.height > 100 ? rect.height : (window.innerHeight - 50)
+      };
+    }
+    let { w: width, h: height } = getDims();
+
+    // SVG Groups Hierarchy (CRITICAL: titles and labels on TOP of nodes!)
+    const gRoot = svg.append("g").attr("class", "g-root");
+    const gSpokeLines = gRoot.append("g").attr("class", "g-spoke-lines");
+    const gNodes = gRoot.append("g").attr("class", "g-nodes");
+    const gSpokeLabels = gRoot.append("g").attr("class", "g-spoke-labels");
+    const gClusterTitles = gRoot.append("g").attr("class", "g-cluster-titles");
+
+    // D3 Zoom
+    const zoom = d3.zoom()
+      .scaleExtent([0.35, 4.0])
+      .on("zoom", (event) => {
+        gRoot.attr("transform", event.transform);
+      });
+
+    svg.call(zoom);
+
+    // Calculate node radii based on verse count (Ps 119 largest ~64px, Ps 117 smallest ~18px)
+    PSALMS_DATA.forEach(d => {
+      d.radius = Math.max(16, Math.min(65, 14 + Math.sqrt(d.verses) * 3.6));
+      d.x = width / 2 + (Math.random() - 0.5) * 200;
+      d.y = height / 2 + (Math.random() - 0.5) * 200;
+    });
+
+    // Force Simulation Setup
+    const simulation = d3.forceSimulation(PSALMS_DATA)
+      .force("collide", d3.forceCollide().radius(d => d.radius + 3.5).iterations(3))
+      .force("charge", d3.forceManyBody().strength(-14))
+      .alphaDecay(0.028)
+      .on("tick", ticked);
+
+    function ticked() {
+      nodeElements
+        .attr("cx", d => d.x)
+        .attr("cy", d => d.y);
+
+      textElements
+        .attr("x", d => d.x)
+        .attr("y", d => d.y);
+
+      if (currentView === 'genre') {
+        updateSpokeLines();
+      }
+    }
+
+    // Render Nodes
+    const nodeElements = gNodes.selectAll("circle")
+      .data(PSALMS_DATA)
+      .join("circle")
+      .attr("class", "node-bubble")
+      .attr("r", d => d.radius)
+      .attr("fill", d => GENRE_COLORS[d.genre] || '#C8A96A')
+      .attr("stroke", "#FFFFFF")
+      .attr("stroke-width", 1.5)
+      .call(d3.drag()
+        .on("start", dragstarted)
+        .on("drag", dragged)
+        .on("end", dragended))
+      .on("mouseenter", onNodeMouseEnter)
+      .on("mousemove", onNodeMouseMove)
+      .on("mouseleave", onNodeMouseLeave)
+      .on("click", onNodeClick);
+
+    // Text labels inside circles
+    const textElements = gNodes.selectAll("text")
+      .data(PSALMS_DATA)
+      .join("text")
+      .attr("class", "node-text")
+      .attr("font-size", d => Math.max(10, Math.min(18, d.radius * 0.52)) + "px")
+      .text(d => d.id);
+
+    // Drag handlers
+    function dragstarted(event, d) {
+      if (!event.active) simulation.alphaTarget(0.2).restart();
+      d.fx = d.x;
+      d.fy = d.y;
+    }
+    function dragged(event, d) {
+      d.fx = event.x;
+      d.fy = event.y;
+    }
+    function dragended(event, d) {
+      if (!event.active) simulation.alphaTarget(0);
+      d.fx = null;
+      d.fy = null;
+    }
+
+    // Spoke callouts definition for Genre view (Matching Screenshot Layout)
+    const SPOKE_CONFIG = [
+      { id: 'Praise', labelZh: '讚美詩', labelEn: 'Praise', count: 41, targetRel: { x: 0.38, y: 0.44 }, spokeRel: { x: 0.24, y: 0.18 }, anchor: 'end' },
+      { id: 'Lament', labelZh: '哀歌', labelEn: 'Lament', count: 59, targetRel: { x: 0.65, y: 0.36 }, spokeRel: { x: 0.84, y: 0.16 }, anchor: 'start' },
+      { id: 'Trust', labelZh: '信靠詩', labelEn: 'Trust', count: 6, targetRel: { x: 0.38, y: 0.67 }, spokeRel: { x: 0.22, y: 0.67 }, anchor: 'end' },
+      { id: 'Hymn', labelZh: '頌歌', labelEn: 'Hymn', count: 17, targetRel: { x: 0.43, y: 0.78 }, spokeRel: { x: 0.30, y: 0.92 }, anchor: 'end' },
+      { id: 'Thanksgiving', labelZh: '感恩詩', labelEn: 'Thanksgiving', count: 8, targetRel: { x: 0.52, y: 0.86 }, spokeRel: { x: 0.48, y: 0.95 }, anchor: 'end' },
+      { id: 'Wisdom', labelZh: '智慧詩', labelEn: 'Wisdom', count: 9, targetRel: { x: 0.58, y: 0.69 }, spokeRel: { x: 0.68, y: 0.95 }, anchor: 'start' },
+      { id: 'Royal', labelZh: '君王詩', labelEn: 'Royal', count: 10, targetRel: { x: 0.72, y: 0.69 }, spokeRel: { x: 0.86, y: 0.70 }, anchor: 'start' }
+    ];
+
+    function setupSpokes() {
+      gSpokeLines.selectAll("*").remove();
+      gSpokeLabels.selectAll("*").remove();
+      if (currentView !== 'genre') return;
+
+      SPOKE_CONFIG.forEach(item => {
+        const sx = width * item.spokeRel.x;
+        const sy = height * item.spokeRel.y;
+
+        // Thin Connector Line
+        gSpokeLines.append("line")
+          .attr("class", `spoke-line line-${item.id}`)
+          .attr("x1", sx)
+          .attr("y1", sy)
+          .attr("x2", sx)
+          .attr("y2", sy);
+
+        // Solid Badge Card for Spoke Label
+        const gText = gSpokeLabels.append("g")
+          .attr("class", `spoke-group group-${item.id}`)
+          .attr("transform", `translate(${sx}, ${sy})`);
+
+        const pillW = 120;
+        const pillH = 34;
+        const pillX = (item.anchor === 'end') ? -pillW : 0;
+
+        gText.append("rect")
+          .attr("class", "spoke-pill")
+          .attr("x", pillX)
+          .attr("y", -pillH / 2)
+          .attr("width", pillW)
+          .attr("height", pillH)
+          .attr("rx", 6);
+
+        const textX = (item.anchor === 'end') ? -10 : 10;
+
+        gText.append("text")
+          .attr("class", "spoke-label")
+          .attr("x", textX)
+          .attr("y", -2)
+          .attr("text-anchor", item.anchor)
+          .text(item.labelZh);
+
+        gText.append("text")
+          .attr("class", "spoke-label-en")
+          .attr("x", textX)
+          .attr("y", 11)
+          .attr("text-anchor", item.anchor)
+          .text(`${item.labelEn} (${item.count})`);
+      });
+    }
+
+    function updateSpokeLines() {
+      if (currentView !== 'genre') return;
+
+      SPOKE_CONFIG.forEach(item => {
+        const clusterNodes = PSALMS_DATA.filter(d => d.genre === item.id);
+        if (!clusterNodes.length) return;
+        const avgX = d3.mean(clusterNodes, d => d.x);
+        const avgY = d3.mean(clusterNodes, d => d.y);
+        const sx = width * item.spokeRel.x;
+        const sy = height * item.spokeRel.y;
+
+        gSpokeLines.select(`.line-${item.id}`)
+          .attr("x1", sx)
+          .attr("y1", sy)
+          .attr("x2", avgX)
+          .attr("y2", avgY);
+      });
+    }
+
+    // Render helper for Cluster Title Badges
+    function renderClusterBadge(x, y, title, sub, width_box = 180) {
+      const gTitle = gClusterTitles.append("g")
+        .attr("class", "cluster-title-card")
+        .attr("transform", `translate(${x}, ${y})`);
+
+      gTitle.append("rect")
+        .attr("class", "cluster-card-rect")
+        .attr("x", -width_box / 2)
+        .attr("y", -22)
+        .attr("width", width_box)
+        .attr("height", 44)
+        .attr("rx", 8);
+
+      gTitle.append("text")
+        .attr("class", "cluster-card-title")
+        .attr("y", -2)
+        .text(title);
+
+      if (sub) {
+        gTitle.append("text")
+          .attr("class", "cluster-card-sub")
+          .attr("y", 14)
+          .text(sub);
+      }
+    }
+
+    // Switch View Layout
+    function setView(viewName) {
+      currentView = viewName;
+      document.querySelectorAll(".view-tab-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.view === viewName);
+      });
+
+      // Clear previous forces, lines & titles
+      simulation.force("x", null);
+      simulation.force("y", null);
+      gSpokeLines.selectAll("*").remove();
+      gSpokeLabels.selectAll("*").remove();
+      gClusterTitles.selectAll("*").remove();
+
+      if (viewName === 'genre') {
+        setupSpokes();
+        simulation
+          .force("x", d3.forceX(d => {
+            const conf = SPOKE_CONFIG.find(c => c.id === d.genre);
+            return conf ? width * conf.targetRel.x : width / 2;
+          }).strength(0.24))
+          .force("y", d3.forceY(d => {
+            const conf = SPOKE_CONFIG.find(c => c.id === d.genre);
+            return conf ? height * conf.targetRel.y : height / 2;
+          }).strength(0.24));
+      } else if (viewName === 'order') {
+        // Master title badge at top
+        renderClusterBadge(width / 2, 42, "按順序排列 (In Numerical Order)", "詩篇第 1 至 150 篇", 260);
+
+        const cols = 15;
+        const colWidth = Math.min(68, (width - 120) / cols);
+        const rowHeight = Math.min(62, (height - 150) / 10);
+        const startX = (width - cols * colWidth) / 2 + colWidth / 2;
+        const startY = Math.max(96, (height - 10 * rowHeight) / 2 + 35);
+
+        simulation
+          .force("x", d3.forceX(d => {
+            const col = (d.id - 1) % cols;
+            return startX + col * colWidth;
+          }).strength(0.42))
+          .force("y", d3.forceY(d => {
+            const row = Math.floor((d.id - 1) / cols);
+            return startY + row * rowHeight;
+          }).strength(0.42));
+      } else if (viewName === 'book') {
+        // 5 Book clusters
+        const row1Y = height * 0.44;
+        const row2Y = height * 0.82;
+        const badgeRow1Y = Math.max(48, height * 0.16);
+        const badgeRow2Y = Math.max(260, height * 0.60);
+
+        const bookCenters = [
+          { name: '卷一 Book I', sub: '第 1–41 篇 (41)', book: 'Book I', x: width * 0.20, y: row1Y, badgeY: badgeRow1Y },
+          { name: '卷二 Book II', sub: '第 42–72 篇 (31)', book: 'Book II', x: width * 0.50, y: row1Y - 20, badgeY: badgeRow1Y },
+          { name: '卷三 Book III', sub: '第 73–89 篇 (17)', book: 'Book III', x: width * 0.80, y: row1Y, badgeY: badgeRow1Y },
+          { name: '卷四 Book IV', sub: '第 90–106 篇 (17)', book: 'Book IV', x: width * 0.33, y: row2Y, badgeY: badgeRow2Y },
+          { name: '卷五 Book V', sub: '第 107–150 篇 (44)', book: 'Book V', x: width * 0.67, y: row2Y, badgeY: badgeRow2Y }
+        ];
+
+        bookCenters.forEach(b => {
+          renderClusterBadge(b.x, b.badgeY, b.name, b.sub, 175);
+        });
+
+        simulation
+          .force("x", d3.forceX(d => {
+            const c = bookCenters.find(b => b.book === d.book);
+            return c ? c.x : width / 2;
+          }).strength(0.26))
+          .force("y", d3.forceY(d => {
+            const c = bookCenters.find(b => b.book === d.book);
+            return c ? c.y : height / 2;
+          }).strength(0.26));
+      } else if (viewName === 'author') {
+        // Author clusters
+        const row1Y = height * 0.45;
+        const row2Y = height * 0.82;
+        const badgeRow1Y = Math.max(48, height * 0.15);
+        const badgeRow2Y = Math.max(260, height * 0.63);
+
+        const authorClusters = [
+          { name: '大衛 (David)', sub: '74 篇', author: 'David', x: width * 0.30, y: row1Y, badgeY: badgeRow1Y, w: 170 },
+          { name: '佚名 (Anonymous)', sub: '48 篇', author: 'Anonymous', x: width * 0.70, y: row1Y - 10, badgeY: badgeRow1Y, w: 170 },
+          { name: '亞薩 (Asaph)', sub: '12 篇', author: 'Asaph', x: width * 0.20, y: row2Y, badgeY: badgeRow2Y, w: 150 },
+          { name: '可拉後裔 (Korahites)', sub: '12 篇', author: 'Korahites', x: width * 0.50, y: row2Y, badgeY: badgeRow2Y, w: 175 },
+          { name: '所羅門、摩西、以探', sub: '4 篇', author: 'Others', x: width * 0.80, y: row2Y, badgeY: badgeRow2Y, w: 175 }
+        ];
+
+        authorClusters.forEach(a => {
+          renderClusterBadge(a.x, a.badgeY, a.name, a.sub, a.w);
+        });
+
+        simulation
+          .force("x", d3.forceX(d => {
+            if (d.author === 'David') return width * 0.30;
+            if (d.author === 'Anonymous') return width * 0.70;
+            if (d.author === 'Asaph') return width * 0.20;
+            if (d.author === 'Korahites') return width * 0.50;
+            return width * 0.80;
+          }).strength(0.26))
+          .force("y", d3.forceY(d => {
+            if (['David', 'Anonymous'].includes(d.author)) return row1Y;
+            return row2Y;
+          }).strength(0.26));
+      } else if (viewName === 'structure') {
+        // Structure clusters
+        const centerY = height * 0.58;
+        const badgeY = Math.max(48, height * 0.18);
+
+        const structCenters = [
+          { name: '字母詩 (Acrostic)', sub: '共 9 篇', x: width * 0.20, y: centerY, w: 165 },
+          { name: '交叉對稱結構 (Chiasm)', sub: '共 49 篇', x: width * 0.50, y: centerY, w: 190 },
+          { name: '常規詩節 (Strophe)', sub: '共 92 篇', x: width * 0.80, y: centerY, w: 170 }
+        ];
+
+        structCenters.forEach(s => {
+          renderClusterBadge(s.x, badgeY, s.name, s.sub, s.w);
+        });
+
+        simulation
+          .force("x", d3.forceX(d => {
+            if (d.structures.includes('Acrostic')) return width * 0.20;
+            if (d.structures.includes('Chiasm')) return width * 0.50;
+            return width * 0.80;
+          }).strength(0.26))
+          .force("y", d3.forceY(d => centerY).strength(0.26));
+      }
+
+      simulation.alpha(0.85).restart();
+    }
+
+    // Hover Tooltip logic
+    function onNodeMouseEnter(event, d) {
+      d3.select(this).classed("highlighted", true);
+      document.getElementById("tt-title").textContent = `詩篇 ${d.id} (Psalm ${d.id})`;
+      document.getElementById("tt-subtitle").textContent = `${d.title_zh} (${d.title_en})`;
+      document.getElementById("tt-genre").textContent = `${d.genre_zh} (${d.genre})`;
+      document.getElementById("tt-book").textContent = `${d.book_zh} (${d.book})`;
+      document.getElementById("tt-author").textContent = `${d.author_zh} (${d.author})`;
+      document.getElementById("tt-structure").textContent = d.structures_zh.join('、 ');
+      document.getElementById("tt-themes").textContent = d.themes_zh.join('； ') + '...';
+
+      tooltip.classList.add("visible");
+      positionTooltip(event);
+    }
+
+    function onNodeMouseMove(event) {
+      positionTooltip(event);
+    }
+
+    function onNodeMouseLeave() {
+      d3.select(this).classed("highlighted", false);
+      tooltip.classList.remove("visible");
+    }
+
+    function positionTooltip(event) {
+      const pad = 16;
+      let left = event.clientX - container.getBoundingClientRect().left + pad;
+      let top = event.clientY - container.getBoundingClientRect().top + pad;
+
+      const ttWidth = tooltip.offsetWidth || 270;
+      const ttHeight = tooltip.offsetHeight || 190;
+
+      if (left + ttWidth > width - 10) {
+        left = left - ttWidth - pad * 2;
+      }
+      if (top + ttHeight > height - 10) {
+        top = top - ttHeight - pad;
+      }
+
+      tooltip.style.left = Math.max(10, left) + "px";
+      tooltip.style.top = Math.max(10, top) + "px";
+    }
+
+    // Node Click -> Open Detail Drawer
+    function onNodeClick(event, d) {
+      openDrawer(d);
+    }
+
+    function openDrawer(d) {
+      selectedPsalm = d;
+      const badge = document.getElementById("drawer-badge");
+      badge.textContent = `${d.genre_zh} (${d.genre})`;
+      badge.style.backgroundColor = GENRE_COLORS[d.genre];
+
+      document.getElementById("drawer-title").textContent = `詩篇第 ${d.id} 篇`;
+      document.getElementById("drawer-subtitle").textContent = `${d.title_zh} / ${d.title_en}`;
+      document.getElementById("drawer-key-verse").textContent = `「${d.key_verse}」`;
+      document.getElementById("drawer-book").textContent = `${d.book_zh} (${d.book})`;
+      document.getElementById("drawer-verses").textContent = `${d.verses} 節`;
+      document.getElementById("drawer-author").textContent = `${d.author_zh} (${d.author})`;
+      document.getElementById("drawer-structure").textContent = d.structures_zh.join('、 ');
+
+      // Themes
+      const themesContainer = document.getElementById("drawer-themes");
+      themesContainer.innerHTML = d.themes_zh.map((t, idx) => 
+        `<span class="tag-chip">${t} (${d.themes[idx]})</span>`
+      ).join('');
+
+      // Tags
+      const tagsContainer = document.getElementById("drawer-tags");
+      tagsContainer.innerHTML = d.tags_zh.map((t, idx) => 
+        `<span class="tag-chip">${t}</span>`
+      ).join('');
+
+      drawer.classList.add("open");
+    }
+
+    function closeDrawer() {
+      drawer.classList.remove("open");
+      selectedPsalm = null;
+    }
+
+    document.getElementById("drawer-close-btn").addEventListener("click", closeDrawer);
+    document.getElementById("drawer-prev-btn").addEventListener("click", () => {
+      if (!selectedPsalm) return;
+      const prevId = selectedPsalm.id > 1 ? selectedPsalm.id - 1 : 150;
+      openDrawer(PSALMS_DATA[prevId - 1]);
+    });
+    document.getElementById("drawer-next-btn").addEventListener("click", () => {
+      if (!selectedPsalm) return;
+      const nextId = selectedPsalm.id < 150 ? selectedPsalm.id + 1 : 1;
+      openDrawer(PSALMS_DATA[nextId - 1]);
+    });
+
+    document.getElementById("prev-ps-btn").addEventListener("click", () => {
+      const current = selectedPsalm ? selectedPsalm.id : 1;
+      const targetId = current > 1 ? current - 1 : 150;
+      openDrawer(PSALMS_DATA[targetId - 1]);
+    });
+    document.getElementById("next-ps-btn").addEventListener("click", () => {
+      const current = selectedPsalm ? selectedPsalm.id : 1;
+      const targetId = current < 150 ? current + 1 : 1;
+      openDrawer(PSALMS_DATA[targetId - 1]);
+    });
+
+    // Populate Sidebar Filters (Genre, Book, Author)
+    function populateSidebar() {
+      // 1. Genre Facet
+      renderGenreFacet();
+
+      // 2. Book Facet
+      renderBookFacet();
+
+      // 3. Author Facet
+      renderAuthorFacet();
+    }
+
+    function renderGenreFacet() {
+      const genreCounts = {};
+      PSALMS_DATA.forEach(d => {
+        genreCounts[d.genre] = (genreCounts[d.genre] || 0) + 1;
+      });
+
+      let genres = Object.keys(GENRE_COLORS).map(g => ({
+        en: g,
+        zh: PSALMS_DATA.find(p => p.genre === g)?.genre_zh || g,
+        count: genreCounts[g] || 0,
+        color: GENRE_COLORS[g]
+      }));
+
+      if (sortModes.genre === 'count') {
+        genres.sort((a, b) => b.count - a.count);
+      } else {
+        genres.sort((a, b) => a.en.localeCompare(b.en));
+      }
+
+      const genreList = document.getElementById("genre-list");
+      genreList.innerHTML = genres.map(g => `
+        <li class="facet-item ${activeFilter && activeFilter.type === 'genre' && activeFilter.val === g.en ? 'active' : ''}" data-type="genre" data-val="${g.en}">
+          <div class="facet-left-group">
+            <span class="genre-dot" style="background-color:${g.color};"></span>
+            <span>${g.zh} ${g.en}</span>
+          </div>
+          <span class="facet-count">${g.count}</span>
+        </li>
+      `).join('');
+
+      genreList.querySelectorAll(".facet-item").forEach(item => {
+        item.addEventListener("click", () => {
+          const val = item.dataset.val;
+          if (activeFilter && activeFilter.type === 'genre' && activeFilter.val === val) {
+            clearFilter();
+          } else {
+            applyFilter('genre', val, item.querySelector(".facet-left-group span:nth-child(2)").textContent);
+          }
+        });
+      });
+    }
+
+    
+    function renderBookFacet() {
+      const bookCounts = {};
+      PSALMS_DATA.forEach(d => {
+        bookCounts[d.book_zh] = (bookCounts[d.book_zh] || 0) + 1;
+      });
+      const bookList = document.getElementById("book-list");
+      
+      const books = [
+        { zh: '卷一', en: 'Book I', count: bookCounts['卷一'] || 41, order: 1 },
+        { zh: '卷二', en: 'Book II', count: bookCounts['卷二'] || 31, order: 2 },
+        { zh: '卷三', en: 'Book III', count: bookCounts['卷三'] || 17, order: 3 },
+        { zh: '卷四', en: 'Book IV', count: bookCounts['卷四'] || 17, order: 4 },
+        { zh: '卷五', en: 'Book V', count: bookCounts['卷五'] || 44, order: 5 }
+      ];
+
+      if (sortModes.book === 'count') {
+        books.sort((a, b) => b.count - a.count);
+      } else {
+        books.sort((a, b) => a.order - b.order);
+      }
+
+      bookList.innerHTML = books.map(b => `
+        <li class="facet-item ${activeFilter && activeFilter.type === 'book' && activeFilter.val === b.en ? 'active' : ''}" data-type="book" data-val="${b.en}">
+          <div class="facet-left-group">
+            <span>${b.zh} ${b.en}</span>
+          </div>
+          <span class="facet-count">${b.count}</span>
+        </li>
+      `).join('');
+
+      bookList.querySelectorAll(".facet-item").forEach(item => {
+        item.addEventListener("click", () => {
+          const val = item.dataset.val;
+          if (activeFilter && activeFilter.type === 'book' && activeFilter.val === val) {
+            clearFilter();
+          } else {
+            applyFilter('book', val, item.querySelector("span").textContent);
+          }
+        });
+      });
+    }
+
+    // Book Sort Buttons
+    document.querySelectorAll(".sort-btn[data-section='book']").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".sort-btn[data-section='book']").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        sortModes.book = btn.dataset.sort;
+        renderBookFacet();
+      });
+    });
+
+    // Genre Sort Buttons
+    document.querySelectorAll(".sort-btn[data-section='genre']").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".sort-btn[data-section='genre']").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        sortModes.genre = btn.dataset.sort;
+        renderGenreFacet();
+      });
+    });
+
+    // Author Facet Rendering with Expand / Collapse
+    const ALL_AUTHORS_LIST = [
+      { zh: '大衛', en: 'David', count: 74, query: 'David' },
+      { zh: '佚名', en: 'Anonymous', count: 48, query: 'Anonymous' },
+      { zh: '亞薩', en: 'Asaph', count: 12, query: 'Asaph' },
+      { zh: '可拉後裔', en: 'Korahites', count: 12, query: 'Korahites' },
+      { zh: '大衛 (七十士)', en: 'David (LXX)', count: 12, query: 'David (LXX)' },
+      { zh: '哈該 (七十士)', en: 'Haggai (LXX)', count: 3, query: 'Haggai (LXX)' },
+      { zh: '撒迦利亞 (七十士)', en: 'Zechariah (LXX)', count: 3, query: 'Zechariah (LXX)' },
+      { zh: '所羅門', en: 'Solomon', count: 2, query: 'Solomon' },
+      { zh: '摩西', en: 'Moses', count: 1, query: 'Moses' },
+      { zh: '以探', en: 'Ethan', count: 1, query: 'Ethan' }
+    ];
+
+    function renderAuthorFacet() {
+      let authors = [...ALL_AUTHORS_LIST];
+
+      if (sortModes.author === 'count') {
+        authors.sort((a, b) => b.count - a.count);
+      } else {
+        authors.sort((a, b) => a.en.localeCompare(b.en));
+      }
+
+      // If not expanded, only show top 4
+      const displayedAuthors = authorExpanded ? authors : authors.slice(0, 4);
+
+      const authorList = document.getElementById("author-list");
+      authorList.innerHTML = displayedAuthors.map(a => `
+        <li class="facet-item ${activeFilter && activeFilter.type === 'author' && activeFilter.val === a.query ? 'active' : ''}" data-type="author" data-val="${a.query}">
+          <div class="facet-left-group">
+            <span>${a.zh} ${a.en}</span>
+          </div>
+          <span class="facet-count">${a.count}</span>
+        </li>
+      `).join('');
+
+      authorList.querySelectorAll(".facet-item").forEach(item => {
+        item.addEventListener("click", () => {
+          const val = item.dataset.val;
+          if (activeFilter && activeFilter.type === 'author' && activeFilter.val === val) {
+            clearFilter();
+          } else {
+            applyFilter('author', val, item.querySelector("span").textContent);
+          }
+        });
+      });
+
+      // Update toggle button text
+      const toggleText = document.getElementById("author-toggle-text");
+      if (authorExpanded) {
+        toggleText.innerHTML = "收起 &laquo;";
+      } else {
+        toggleText.innerHTML = "更多 &raquo;";
+      }
+    }
+
+    // Author toggle button
+    document.getElementById("author-toggle-btn").addEventListener("click", () => {
+      authorExpanded = !authorExpanded;
+      renderAuthorFacet();
+    });
+
+    // Author Sort Buttons
+    document.querySelectorAll(".sort-btn[data-section='author']").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".sort-btn[data-section='author']").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        sortModes.author = btn.dataset.sort;
+        renderAuthorFacet();
+      });
+    });
+
+    // Filtering Logic
+    function applyFilter(type, val, displayText) {
+      activeFilter = { type, val, displayText };
+
+      document.querySelectorAll(".facet-item").forEach(item => {
+        item.classList.toggle("active", item.dataset.type === type && item.dataset.val === val);
+      });
+
+      let matchCount = 0;
+      nodeElements.classed("dimmed", d => {
+        let match = false;
+        if (type === 'genre') match = (d.genre === val);
+        else if (type === 'book') match = (d.book === val);
+        else if (type === 'author') {
+          match = (d.author === val || (d.author_tags && d.author_tags.includes(val)));
+        }
+        else if (type === 'search') {
+          const q = val.toLowerCase().trim();
+          match = (
+            d.id.toString() === q ||
+            d.title_zh.toLowerCase().includes(q) ||
+            d.title_en.toLowerCase().includes(q) ||
+            d.author_zh.toLowerCase().includes(q) ||
+            d.author.toLowerCase().includes(q) ||
+            d.genre_zh.toLowerCase().includes(q) ||
+            d.themes_zh.some(t => t.toLowerCase().includes(q)) ||
+            d.key_verse.toLowerCase().includes(q)
+          );
+        }
+
+        if (match) matchCount++;
+        return !match;
+      });
+
+      allCountIndicator.textContent = `已篩選 ${matchCount} / 150`;
+      filterBadgeText.textContent = displayText || val;
+      filterBadge.style.display = "inline-flex";
+    }
+
+    function clearFilter() {
+      activeFilter = null;
+      document.querySelectorAll(".facet-item").forEach(item => item.classList.remove("active"));
+      nodeElements.classed("dimmed", false);
+      allCountIndicator.textContent = `全部 150`;
+      filterBadge.style.display = "none";
+      searchInput.value = "";
+      searchClearBtn.style.display = "none";
+    }
+
+    document.getElementById("clear-filter-btn").addEventListener("click", clearFilter);
+
+    // Search Input Handling
+    searchInput.addEventListener("input", (e) => {
+      const q = e.target.value.trim();
+      if (q.length > 0) {
+        searchClearBtn.style.display = "inline";
+        applyFilter('search', q, `搜尋: "${q}"`);
+      } else {
+        clearFilter();
+      }
+    });
+    searchClearBtn.addEventListener("click", clearFilter);
+
+    // View Switcher Buttons
+    document.querySelectorAll(".view-tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        setView(btn.dataset.view);
+      });
+    });
+
+    // Zoom Controls
+    document.getElementById("zoom-in-btn").addEventListener("click", () => {
+      svg.transition().duration(300).call(zoom.scaleBy, 1.3);
+    });
+    document.getElementById("zoom-out-btn").addEventListener("click", () => {
+      svg.transition().duration(300).call(zoom.scaleBy, 0.77);
+    });
+    document.getElementById("zoom-reset-btn").addEventListener("click", () => {
+      svg.transition().duration(400).call(zoom.transform, d3.zoomIdentity);
+    });
+
+    // Sidebar Collapse / Expand
+    const sidebar = document.getElementById("sidebar");
+    const sidebarCollapseBtn = document.getElementById("sidebar-collapse-btn");
+    const sidebarExpandBtn = document.getElementById("sidebar-expand-btn");
+
+    sidebarCollapseBtn.addEventListener("click", () => {
+      sidebar.classList.add("collapsed");
+      sidebarExpandBtn.style.display = "flex";
+      setTimeout(onResize, 280);
+    });
+    sidebarExpandBtn.addEventListener("click", () => {
+      sidebar.classList.remove("collapsed");
+      sidebarExpandBtn.style.display = "none";
+      setTimeout(onResize, 280);
+    });
+
+    // About Modal
+    const aboutBtn = document.getElementById("about-btn");
+    const aboutModal = document.getElementById("about-modal");
+    const modalCloseX = document.getElementById("modal-close-x");
+    const modalCloseBtn = document.getElementById("modal-close-btn");
+
+    aboutBtn.addEventListener("click", () => aboutModal.classList.add("open"));
+    modalCloseX.addEventListener("click", () => aboutModal.classList.remove("open"));
+    modalCloseBtn.addEventListener("click", () => aboutModal.classList.remove("open"));
+    aboutModal.addEventListener("click", (e) => {
+      if (e.target === aboutModal) aboutModal.classList.remove("open");
+    });
+
+    // Menu button action
+    document.getElementById("menu-btn").addEventListener("click", () => {
+      aboutModal.classList.add("open");
+    });
+
+    // Window Resize handling
+    function onResize() {
+      const d = getDims();
+      width = d.w;
+      height = d.h;
+      setView(currentView);
+    }
+    window.addEventListener("resize", onResize);
+
+    // Initialization
+    populateSidebar();
+    setView('genre');
+  </script>
+</body>
+</html>
